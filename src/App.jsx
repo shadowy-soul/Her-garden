@@ -62,28 +62,32 @@ function Grass({count,night}) {
 
 function Flowers({onPick,night}) {
   const data=useMemo(makeFlowerData,[])
-  const heads=useRef(), stems=useRef()
+  const heads=useRef(), stems=useRef(), cores=useRef()
   const petalGeo=useMemo(()=>new THREE.SphereGeometry(.12,8,6),[])
   const stemGeo=useMemo(()=>new THREE.CylinderGeometry(.018,.028,.65,5),[])
+  const coreGeo=useMemo(()=>new THREE.SphereGeometry(.35,7,6),[])
   const dummy=useMemo(()=>new THREE.Object3D(),[])
   useEffect(()=>{
-    if(!heads.current||!stems.current)return
+    if(!heads.current||!stems.current||!cores.current)return
     data.forEach((f,i)=>{
       dummy.position.set(f.x,f.y+.62*f.scale,f.z); dummy.scale.set(f.scale, f.scale*.58, f.scale*.8); dummy.rotation.set(.1,f.phase,.15); dummy.updateMatrix(); heads.current.setMatrixAt(i,dummy.matrix)
       dummy.position.set(f.x,f.y+.29*f.scale,f.z); dummy.scale.set(1,f.scale,1); dummy.rotation.set(0,0,(f.phase%1-.5)*.18); dummy.updateMatrix(); stems.current.setMatrixAt(i,dummy.matrix)
       heads.current.setColorAt(i,new THREE.Color(f.color))
       stems.current.setColorAt(i,new THREE.Color(night?'#45613a':'#567a3e'))
+      dummy.position.set(f.x,f.y+.62*f.scale,f.z); dummy.scale.setScalar(f.scale*.16); dummy.rotation.set(0,0,0); dummy.updateMatrix(); cores.current.setMatrixAt(i,dummy.matrix)
+      cores.current.setColorAt(i,new THREE.Color(night?'#ffe6a0':'#d7a84c'))
     })
-    heads.current.instanceMatrix.needsUpdate=true; stems.current.instanceMatrix.needsUpdate=true
+    heads.current.instanceMatrix.needsUpdate=true; stems.current.instanceMatrix.needsUpdate=true; cores.current.instanceMatrix.needsUpdate=true
     if(heads.current.instanceColor)heads.current.instanceColor.needsUpdate=true
     if(stems.current.instanceColor)stems.current.instanceColor.needsUpdate=true
+    if(cores.current.instanceColor)cores.current.instanceColor.needsUpdate=true
   },[data,night,dummy])
   return <group>
     <instancedMesh ref={stems} args={[stemGeo,undefined,data.length]}><meshStandardMaterial vertexColors roughness={.9}/></instancedMesh>
     <instancedMesh ref={heads} args={[petalGeo,undefined,data.length]} onClick={(e)=>{e.stopPropagation();if(e.instanceId!=null){const f=data[e.instanceId];onPick({name:['Rose','Peony','Tulip','Ranunculus','Marigold','Lotus','Lavender','Mogra'][f.kind],latin:['Rosa','Paeonia','Tulipa','Ranunculus','Tagetes','Nelumbo','Lavandula','Jasminum'][f.kind],position:[f.x,f.y+.62*f.scale,f.z]})}}}>
       <meshStandardMaterial vertexColors roughness={.48} emissive={night?'#552b4c':'#000000'} emissiveIntensity={night?.45:0}/>
     </instancedMesh>
-    {data.map((f,i)=><FlowerCore key={i} f={f} night={night}/>)}
+    <instancedMesh ref={cores} args={[coreGeo,undefined,data.length]}><meshStandardMaterial vertexColors emissive={night?'#8a5b32':'#000000'} emissiveIntensity={night?.55:0}/></instancedMesh>
   </group>
 }
 function FlowerCore({f,night}) {
@@ -92,19 +96,19 @@ function FlowerCore({f,night}) {
   </mesh>
 }
 
-function Fireflies({night}) {
+function Fireflies({nightRef}) {
   const ref=useRef()
   const count=QUALITY==='low'?250:QUALITY==='medium'?700:1400
   const points=useMemo(()=>{const R=rand(77),a=[];for(let i=0;i<count;i++){const t=R()*Math.PI*2,r=R()*44;a.push([Math.cos(t)*r,terrainY(Math.cos(t)*r,Math.sin(t)*r)+.3+R()*2.2,Math.sin(t)*r,R()*6])}return a},[count])
-  useFrame(({clock})=>{if(!ref.current)return;const t=clock.elapsedTime;const p=ref.current.geometry.attributes.position;for(let i=0;i<count;i++){const a=points[i];p.setXYZ(i,a[0]+Math.sin(t*.4+a[3])*0.55,a[1]+Math.sin(t*.7+a[3])*0.25,a[2]+Math.cos(t*.35+a[3])*0.55)}p.needsUpdate=true;ref.current.material.opacity=night?.9:0})
+  useFrame(({clock})=>{if(!ref.current)return;const t=clock.elapsedTime;const p=ref.current.geometry.attributes.position;for(let i=0;i<count;i++){const a=points[i];p.setXYZ(i,a[0]+Math.sin(t*.4+a[3])*0.55,a[1]+Math.sin(t*.7+a[3])*0.25,a[2]+Math.cos(t*.35+a[3])*0.55)}p.needsUpdate=true;ref.current.material.opacity=nightRef.current>.5?.9:0})
   return <points ref={ref}><bufferGeometry><bufferAttribute attach="attributes-position" count={count} array={new Float32Array(points.flatMap(p=>p.slice(0,3)))} itemSize={3}/></bufferGeometry><pointsMaterial color="#ffe39a" size={.12} transparent opacity={0} depthWrite={false} sizeAttenuation blending={THREE.AdditiveBlending}/></points>
 }
 
-function MoonAndStars({night}) {
+function MoonAndStars({nightRef}) {
   const stars=useMemo(()=>{const R=rand(991),a=[];for(let i=0;i<700;i++){const u=R()*Math.PI*2,v=R()*Math.PI*.48;a.push([Math.cos(u)*Math.cos(v)*85,Math.sin(v)*85+12,Math.sin(u)*Math.cos(v)*85])}return new Float32Array(a.flat())},[])
   return <group>
-    <points><bufferGeometry><bufferAttribute attach="attributes-position" count={700} array={stars} itemSize={3}/></bufferGeometry><pointsMaterial color="#e7edff" size={.12} transparent opacity={night?.95:0}/></points>
-    <mesh position={[25,31,-48]}><sphereGeometry args={[4,32,32]}/><meshBasicMaterial color="#fff0c7" transparent opacity={night?1:0}/></mesh>
+    <points><bufferGeometry><bufferAttribute attach="attributes-position" count={700} array={stars} itemSize={3}/></bufferGeometry><pointsMaterial ref={starsMat} color="#e7edff" size={.12} transparent opacity={0}/></points>
+    <mesh position={[25,31,-48]}><sphereGeometry args={[4,32,32]}/><meshBasicMaterial ref={moonMat} color="#fff0c7" transparent opacity={0}/></mesh>
   </group>
 }
 
@@ -127,7 +131,7 @@ function Sky({night}) {
   return <><color attach="background" args={[color]}/><fog attach="fog" args={[color,35,115]}/></>
 }
 
-function GardenWorld({night,onPick,scrollRef,reelTime}) {
+function GardenWorld({night,onPick,scrollRef,reelTime,focusRef}) {
   const {camera,scene}=useThree()
   const sun=useRef()
   const focus=useRef(null)
@@ -142,11 +146,11 @@ function GardenWorld({night,onPick,scrollRef,reelTime}) {
     const p=scrollRef.current
     const target=new THREE.Vector3(Math.sin(p*4)*18,2.5+Math.sin(p*5)*1.2,28-p*85)
     if(REEL){const k=t/20;target.set(Math.sin(k*2.4)*10,2.3+Math.sin(k*5)*2,22-k*65)}
-    if(focus.current){target.lerp(new THREE.Vector3(...focus.current.position).add(new THREE.Vector3(0,.7,2)),.08)}
+    if(focusRef.current){target.lerp(new THREE.Vector3(...focusRef.current.position).add(new THREE.Vector3(0,.7,2)),.08)}
     camera.position.lerp(target,1-Math.pow(.001,dt))
     camera.lookAt(target.x+Math.sin(p*2)*2, target.y-.3, target.z-9)
   })
-  return <><Sky night={night.current>.5}/><ambientLight intensity={night.current>.5?.22:.72}/><directionalLight ref={sun} position={[-18,28,10]} intensity={2.2} castShadow shadow-mapSize={[1024,1024]}/><Terrain night={night.current>.5}/><Grass count={GRASS_COUNT} night={night.current>.5}/><Flowers onPick={(f)=>{focus.current=f;onPick(f)}} night={night.current>.5}/><Butterflies/><Rabbits/><Fireflies night={night.current>.5}/><MoonAndStars night={night.current>.5}/></>
+  return <><Sky night={night.current>.5}/><ambientLight intensity={night.current>.5?.22:.72}/><directionalLight ref={sun} position={[-18,28,10]} intensity={2.2} castShadow shadow-mapSize={[1024,1024]}/><Terrain night={night.current>.5}/><Grass count={GRASS_COUNT} night={night.current>.5}/><Flowers onPick={(f)=>{focus.current=f;onPick(f)}} night={night.current>.5}/><Butterflies/><Rabbits/><Fireflies nightRef={night}/><MoonAndStars nightRef={night}/></>
 }
 
 function ReelText({time}) {
@@ -176,7 +180,7 @@ function CodePanel({time}) {
 }
 
 function Experience({onPick}) {
-  const scroll=useRef(0), night=useRef(0), reelTime=useRef(0)
+  const scroll=useRef(0), night=useRef(0), reelTime=useRef(0), focusRef=useRef(null)
   const [time,setTime]=useState(0)
   useEffect(()=>{
     if(!REEL)return
@@ -197,13 +201,13 @@ function Experience({onPick}) {
   const toggleSound=()=>{if(!audio.current){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=new C(),master=c.createGain();master.gain.value=.025;master.connect(c.destination);const osc=c.createOscillator(),filter=c.createBiquadFilter();osc.type='sine';osc.frequency.value=110;filter.type='lowpass';filter.frequency.value=250;osc.connect(filter).connect(master);osc.start();audio.current={c,master}}const next=!sound;setSound(next);audio.current.master.gain.setTargetAtTime(next?.025:0,audio.current.c.currentTime,.4);if(next)audio.current.c.resume()}
   return <div className="experience">
     <Canvas shadows dpr={QUALITY==='low'?[1,1.25]:[1,1.75]} camera={{fov:55,near:.1,far:220,position:[0,5,28]}} gl={{antialias:true,powerPreference:'high-performance'}}>
-      <Suspense fallback={null}><GardenWorld night={night} onPick={setFocus} scrollRef={scroll} reelTime={reelTime}/></Suspense>
+      <Suspense fallback={null}><GardenWorld night={night} onPick={(f)=>{focusRef.current=f;setFocus(f)}} scrollRef={scroll} reelTime={reelTime} focusRef={focusRef}/></Suspense>
       <EffectComposer multisampling={0}><Bloom intensity={.48} luminanceThreshold={.78} mipmapBlur/><Vignette offset={.35} darkness={.38}/></EffectComposer>
     </Canvas>
     {!REEL&&<><header className="topbar"><div className="brand">Where flowers dream<span>Step into a world that blooms with life</span></div><div className="actions"><button onClick={toggleSound}>{sound?'♫ Sound on':'♫ Sound off'}</button><button onClick={()=>{if(!document.fullscreenElement){document.documentElement.requestFullscreen?.();setFull(true)}else{document.exitFullscreen?.();setFull(false)}}}>{full?'Exit full screen':'⛶'}</button></div></header>
       <div className="scroll-prompt"><span className="mouse"><i/></span>Scroll to wander · tap a flower</div>
       <div className="progress"><i style={{transform:`scaleY(${scroll.current})`}}/></div>
-      {focus&&<div className="flower-card"><strong>{focus.name}</strong><em>{focus.latin}</em><button onClick={()=>setFocus(null)}>Return to the path</button></div>}
+      {focus&&<div className="flower-card"><strong>{focus.name}</strong><em>{focus.latin}</em><button onClick={()=>{focusRef.current=null;setFocus(null)}}>Return to the path</button></div>}
     </>}
     {REEL&&<><ReelText time={time}/>{CODE&&<CodePanel time={time}/>}</>}
   </div>
