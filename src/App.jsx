@@ -105,7 +105,10 @@ function Fireflies({nightRef}) {
 }
 
 function MoonAndStars({nightRef}) {
+  const starsMat=useRef()
+  const moonMat=useRef()
   const stars=useMemo(()=>{const R=rand(991),a=[];for(let i=0;i<700;i++){const u=R()*Math.PI*2,v=R()*Math.PI*.48;a.push([Math.cos(u)*Math.cos(v)*85,Math.sin(v)*85+12,Math.sin(u)*Math.cos(v)*85])}return new Float32Array(a.flat())},[])
+  useFrame(()=>{const opacity=nightRef.current>.5?1:0;if(starsMat.current)starsMat.current.opacity=opacity;if(moonMat.current)moonMat.current.opacity=opacity})
   return <group>
     <points><bufferGeometry><bufferAttribute attach="attributes-position" count={700} array={stars} itemSize={3}/></bufferGeometry><pointsMaterial ref={starsMat} color="#e7edff" size={.12} transparent opacity={0}/></points>
     <mesh position={[25,31,-48]}><sphereGeometry args={[4,32,32]}/><meshBasicMaterial ref={moonMat} color="#fff0c7" transparent opacity={0}/></mesh>
